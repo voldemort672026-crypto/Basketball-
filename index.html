@@ -243,7 +243,7 @@
         💡 <strong class="text-slate-200">פרטיות ומהירות:</strong> כל הווידאו מעובד מקומית במכשיר שלך בלבד ולא נשלח לשום שרת. מותאם ל-iPhone, אנדרואיד ומחשב.
       </div>
       <div class="max-w-4xl mx-auto p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-center text-xs sm:text-sm text-amber-200">
-        ⚠️ <strong class="text-amber-300">לא רואה את עצמך במצלמה?</strong> אם הגישה למצלמה חסומה בתוך חלון התצוגה המקדימה (iframe) של הצ'אט — הורד את קובץ ה-HTML ופתח אותו ישירות ב-Chrome/Safari או העלה ל-GitHub Pages.
+        ⚠️ <strong class="text-amber-300">לא רואה את עצמך במצלמה?</strong> אם הגישה למצלמה חסומה בתוך חלון התצוגה המקדימה (iframe) של הצ'אט — הורד ופתח ישירות ב-Chrome/Safari או העלה ל-GitHub Pages.
       </div>
     </section>
 
@@ -348,15 +348,15 @@
                 2️⃣ התחל ספירה
               </button>
               <button type="button" onclick="simulateRep(true)"
-                class="px-3 py-2.5 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-bold text-xs sm:text-sm backdrop-blur">
+                class="px-3.5 py-2.5 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-bold text-xs sm:text-sm backdrop-blur">
                 + טובה
               </button>
               <button type="button" onclick="simulateRep(false)"
-                class="px-3 py-2.5 rounded-xl bg-red-500/25 border border-red-400/50 text-red-200 font-bold text-xs sm:text-sm backdrop-blur">
+                class="px-3.5 py-2.5 rounded-xl bg-red-500/25 border border-red-400/50 text-red-200 font-bold text-xs sm:text-sm backdrop-blur">
                 + לא טובה
               </button>
               <button type="button" onclick="resetDribbleSession()"
-                class="px-3 py-2.5 rounded-xl bg-slate-800/85 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm backdrop-blur">
+                class="px-3.5 py-2.5 rounded-xl bg-slate-800/85 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm backdrop-blur">
                 🔄 איפוס
               </button>
             </div>
@@ -592,7 +592,7 @@
                 + החטאה
               </button>
               <button type="button" onclick="resetHoopStats()"
-                class="px-3 py-2.5 rounded-xl bg-slate-800/85 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm backdrop-blur">
+                class="px-3.5 py-2.5 rounded-xl bg-slate-800/85 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm backdrop-blur">
                 🔄 איפוס
               </button>
             </div>
@@ -677,6 +677,8 @@
     ===================================================================== */
     let soundEnabled = true;
     let audioCtx = null;
+    let isTraining = false;
+    let isHoopDetecting = false;
 
     function ensureAudio() {
       if (!audioCtx) {
@@ -792,7 +794,6 @@
       vp.classList.add('camera-fullscreen');
       document.body.style.overflow = 'hidden';
 
-      // Attempt native Fullscreen API where supported (graceful fallback on iPhone Safari)
       try {
         if (vp.requestFullscreen && !document.fullscreenElement) {
           vp.requestFullscreen().catch(() => {});
@@ -814,7 +815,6 @@
     }
 
     function onViewportTap(mode, event) {
-      // Ignore taps inside fullscreen or on draggable zones/buttons
       const vp = document.getElementById(mode === 'dribble' ? 'dribbleViewport' : 'hoopViewport');
       if (vp.classList.contains('camera-fullscreen')) return;
       if (event && event.target && event.target.closest('button')) return;
@@ -823,7 +823,6 @@
 
     document.addEventListener('fullscreenchange', () => {
       if (!document.fullscreenElement) {
-        // Keep CSS clean when user presses Escape
         document.getElementById('dribbleViewport').classList.remove('camera-fullscreen');
         document.getElementById('hoopViewport').classList.remove('camera-fullscreen');
         document.body.style.overflow = '';
@@ -835,21 +834,18 @@
     ===================================================================== */
     let dribbleSimMode = false;
     let isRecordingDemo = false;
-    let isTraining = false;
     let demoSignature = null;
     let goodReps = 0;
     let badReps = 0;
     let accuracyThreshold = 75;
     let repHistory = [];
 
-    // Lightweight frame-diff canvas
     const diffCanvas = document.createElement('canvas');
     diffCanvas.width = 160;
     diffCanvas.height = 90;
     const diffCtx = diffCanvas.getContext('2d', { willReadFrequently: true });
     let prevFrameData = null;
 
-    // Motion sampling variables
     let samplePoints = [];
     let repActive = false;
     let repStartTime = 0;
@@ -887,6 +883,8 @@
       if (durationMs > 0) {
         setTimeout(() => ov.classList.add('hidden'), durationMs);
       }
+    }
+
     async function startDribbleCamera(openFullscreen = false) {
       dribbleSimMode = false;
       document.getElementById('dribbleSimControls').classList.add('hidden');
@@ -904,7 +902,7 @@
         prevFrameData = null;
         runDribbleVisionLoop();
       } catch (err) {
-        setDribbleStatus('לא ניתן לגשת למצלמה (פתור מחוץ ל-iframe או עבוד בסימולציה)', 'bg-amber-400');
+        setDribbleStatus('לא ניתן לגשת למצלמה (פתח מחוץ ל-iframe או עבוד בסימולציה)', 'bg-amber-400');
         showCenterOverlay(`<div class="text-lg font-black text-amber-300">⚠️ המצלמה חסומה בתצוגה זו</div><div class="text-xs text-slate-300 mt-1">הורד ופתח ישירות ב-Chrome/Safari או העלה ל-GitHub Pages</div>`, 2400);
         toggleDribbleSim(true);
       }
@@ -1047,7 +1045,7 @@
       bar.style.width = result.score + '%';
 
       viewport.classList.remove('flash-good', 'flash-bad');
-      void viewport.offsetWidth; // trigger reflow
+      void viewport.offsetWidth;
 
       if (result.passed) {
         goodReps++;
@@ -1072,7 +1070,6 @@
       document.getElementById('fsBadReps').textContent = badReps;
       updateGoalDisplay();
 
-      // Update recent log
       repHistory.unshift(result);
       if (repHistory.length > 5) repHistory.pop();
       const list = document.getElementById('dribbleLogList');
@@ -1152,7 +1149,6 @@
             document.getElementById('dribbleMotionVal').textContent = motionPixels;
             oCtx.clearRect(0, 0, overlay.width, overlay.height);
 
-            // Draw subtle center guide line
             oCtx.strokeStyle = 'rgba(249,115,22,0.35)';
             oCtx.setLineDash([6, 6]);
             oCtx.lineWidth = 2;
@@ -1163,10 +1159,9 @@
             oCtx.setLineDash([]);
 
             if (motionPixels > 22) {
-              const cx = 1 - (sumX / motionPixels); // mirrored
+              const cx = 1 - (sumX / motionPixels);
               const cy = sumY / motionPixels;
 
-              // Draw motion centroid dot
               oCtx.fillStyle = isRecordingDemo ? '#818cf8' : '#f97316';
               oCtx.beginPath();
               oCtx.arc(cx * overlay.width, cy * overlay.height, 14, 0, Math.PI * 2);
@@ -1207,8 +1202,12 @@
     /* =====================================================================
        MODE B: SEPARATE BASKET / HOOP COUNTER LOGIC
     ===================================================================== */
+    const hoopDiffCanvas = document.createElement('canvas');
+    hoopDiffCanvas.width = 160;
+    hoopDiffCanvas.height = 90;
+    const hoopDiffCtx = hoopDiffCanvas.getContext('2d', { willReadFrequently: true });
+
     let hoopFacing = 'environment';
-    let isHoopDetecting = false;
     let hoopPrevFrame = null;
     let rimArmedAt = 0;
     let madeCount = 0;
@@ -1302,6 +1301,7 @@
       madeCount = 0;
       attemptsCount = 0;
       streakCount = 0;
+      rimArmedAt = 0;
       document.getElementById('madeCountEl').textContent = '0';
       document.getElementById('attemptsCountEl').textContent = '0';
       document.getElementById('streakCountEl').textContent = '0';
@@ -1310,16 +1310,6 @@
       document.getElementById('fsAttemptsCount').textContent = '0';
       document.getElementById('fsStreakCount').textContent = '0';
       document.getElementById('fsFgPercent').textContent = '0%';
-    }
-
-    function resetHoopStats() {
-      madeCount = 0;
-      attemptsCount = 0;
-      streakCount = 0;
-      document.getElementById('madeCountEl').textContent = '0';
-      document.getElementById('attemptsCountEl').textContent = '0';
-      document.getElementById('streakCountEl').textContent = '0';
-      document.getElementById('fgPercentEl').textContent = '0%';
     }
 
     function calcZoneMotion(el, currData, prevData) {

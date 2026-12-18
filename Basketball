@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>מאמן הכדורסל החכם | AI Trainer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Heebo & Inter for crisp Hebrew sports-tech typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Inter:wght@600;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Heebo', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            slateDark: '#0f172a',
+            cardDark: '#1e293b',
+            bball: '#f97316',
+            bballDark: '#ea580c',
+            good: '#22c55e',
+            bad: '#ef4444',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Base styling & smooth transitions */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: 'Heebo', 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Subtle court grid background */
+    .court-bg {
+      background-image:
+        radial-gradient(circle at 20% 10%, rgba(249, 115, 22, 0.12), transparent 40%),
+        radial-gradient(circle at 80% 90%, rgba(34, 197, 94, 0.08), transparent 40%),
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    /* Feedback flash overlays */
+    @keyframes flashGreen {
+      0% { box-shadow: inset 0 0 0 0 rgba(34, 197, 94, 0.7), 0 0 30px rgba(34, 197, 94, 0.6); }
+      50% { box-shadow: inset 0 0 60px 10px rgba(34, 197, 94, 0.55), 0 0 40px rgba(34, 197, 94, 0.8); }
+      100% { box-shadow: inset 0 0 0 0 rgba(34, 197, 94, 0), 0 0 0 rgba(34, 197, 94, 0); }
+    }
+    @keyframes flashRed {
+      0% { box-shadow: inset 0 0 0 0 rgba(239, 68, 68, 0.7), 0 0 30px rgba(239, 68, 68, 0.6); }
+      50% { box-shadow: inset 0 0 60px 10px rgba(239, 68, 68, 0.55), 0 0 40px rgba(239, 68, 68, 0.8); }
+      100% { box-shadow: inset 0 0 0 0 rgba(239, 68, 68, 0), 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .flash-good {
+      animation: flashGreen 0.55s ease-out;
+    }
+    .flash-bad {
+      animation: flashRed 0.55s ease-out;
+    }
+
+    /* Pop-in animation for badges */
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      70% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Custom range slider */
+    input[type='range'] {
+      accent-color: #f97316;
+    }
+
+    /* Mirror selfie camera only */
+    .mirror {
+      transform: scaleX(-1);
+    }
+
+    /* Prevent scrolling while dragging hoop zones */
+    .touch-none {
+      touch-action: none;
+    }
+
+    /* Fullscreen camera viewport overlay (works on iPhone Safari too!) */
+    .camera-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-width: none !important;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+      border: none !important;
+      z-index: 50 !important;
+      background-color: #020617 !important;
+    }
+    .camera-fullscreen .fs-only {
+      display: flex !important;
+    }
+    .camera-fullscreen .fs-hide {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="court-bg min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="w-full border-b border-slate-800/80 bg-slate-900/80 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="goHome()">
+        <!-- Basketball SVG icon -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/25 shrink-0">
+          <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9.5"></circle>
+            <path d="M2.5 12h19M12 2.5v19M5.2 5.2c4 4 4 9.6 0 13.6M18.8 5.2c-4 4-4 9.6 0 13.6"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black tracking-tight text-white leading-none">
+            מאמן הכדורסל החכם
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-400 font-medium mt-0.5">
+            זיהוי תנועה חכם • ספירת איכות בלבד
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="soundToggleBtn" onclick="toggleSound()" title="הפעל/כבה צלילים"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-bold text-slate-200 transition flex items-center gap-1.5">
+          <span id="soundIcon">🔊</span>
+          <span class="hidden sm:inline" id="soundLabel">סאונד פעיל</span>
+        </button>
+        <button id="backHomeBtn" onclick="goHome()"
+          class="hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-bold text-orange-400 transition">
+          → חזרה לבחירת מצב
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ==================== HOME / MODE SELECTOR SCREEN ==================== -->
+    <section id="homeScreen" class="space-y-8">
+      <div class="text-center max-w-2xl mx-auto space-y-3 pt-2 sm:pt-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-400 text-xs font-bold">
+          <span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse"></span>
+          עיבוד מקומי בזמן אמת בדפדפן
+        </div>
+        <h2 class="text-3xl sm:text-5xl font-black text-white leading-tight">
+          סופרים רק <span class="text-transparent bg-clip-text bg-gradient-to-l from-orange-400 to-amber-300">ביצועים נכונים</span>
+        </h2>
+        <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+          בחר אחד משני המצבים הנפרדים למטה. המערכת בודקת את איכות התנועה שלך בזמן אמת ונותנת פידבק מיידי — חזרה שלא בוצעה טוב פשוט לא נספרת!
+        </p>
+      </div>
+
+      <!-- Mode Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+
+        <!-- Card A: Dribbles & Crossovers -->
+        <button onclick="openMode('dribble')"
+          class="group text-right p-6 sm:p-7 rounded-3xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 hover:border-orange-500/70 transition-all duration-300 shadow-xl hover:shadow-orange-500/10 flex flex-col justify-between gap-6">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-14 h-14 rounded-2xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">
+                🏀
+              </div>
+              <span class="px-3 py-1 rounded-full bg-orange-500/15 text-orange-400 text-xs font-bold">מצב 1</span>
+            </div>
+            <div>
+              <h3 class="text-2xl font-black text-white group-hover:text-orange-400 transition-colors">
+                מצב דריבלים וקרוסים
+              </h3>
+              <p class="text-slate-300 text-sm mt-2 leading-relaxed">
+                מצלמים הדגמה אחת מושלמת, מגדירים יעד וסף דיוק (באחוזים), והמצלמה סופרת רק קרוסים ודריבלים שעומדים בסטנדרט עם פידבק חי על מה לשפר.
+              </p>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-300">
+              <li class="flex items-center gap-2"><span class="text-green-400 font-bold">✓</span> צילום הדגמה של פעם אחת (למידת התנועה)</li>
+              <li class="flex items-center gap-2"><span class="text-green-400 font-bold">✓</span> מד התאמה חי (0%–100%) בכל חזרה</li>
+              <li class="flex items-center gap-2"><span class="text-green-400 font-bold">✓</span> כולל מצב סימולציה לבדיקה ללא מצלמה</li>
+            </ul>
+          </div>
+          <div class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-orange-500 to-orange-600 group-hover:from-orange-400 group-hover:to-orange-500 text-white font-extrabold text-center shadow-lg shadow-orange-500/20 transition">
+            כניסה למצב דריבלים וקרוסים ←
+          </div>
+        </button>
+
+        <!-- Card B: Separate Basket Counter -->
+        <button onclick="openMode('hoop')"
+          class="group text-right p-6 sm:p-7 rounded-3xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 hover:border-green-500/70 transition-all duration-300 shadow-xl hover:shadow-green-500/10 flex flex-col justify-between gap-6">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-14 h-14 rounded-2xl bg-green-500/15 border border-green-500/30 flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">
+                🥅
+              </div>
+              <span class="px-3 py-1 rounded-full bg-green-500/15 text-green-400 text-xs font-bold">מצב 2 • נפרד</span>
+            </div>
+            <div>
+              <h3 class="text-2xl font-black text-white group-hover:text-green-400 transition-colors">
+                מצב ספירת סלים
+              </h3>
+              <p class="text-slate-300 text-sm mt-2 leading-relaxed">
+                מצב עצמאי לגמרי: מכוונים את המצלמה אל הטבעת, ממקמים את אזור הכניסה (טבעת) ואזור היציאה (רשת), והאתר מזהה קליעות מול החטאות ואחוזי קליעה.
+              </p>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-300">
+              <li class="flex items-center gap-2"><span class="text-green-400 font-bold">✓</span> תמיכה במצלמה אחורית וקדמית</li>
+              <li class="flex items-center gap-2"><span class="text-green-400 font-bold">✓</span> 2 אזורי זיהוי נגררים (טבעת + רשת)</li>
+              <li class="flex items-center gap-2"><span class="text-green-400 font-bold">✓</span> מעקב קליעות, החטאות, אחוזים ורצף</li>
+            </ul>
+          </div>
+          <div class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-green-600 to-emerald-600 group-hover:from-green-500 group-hover:to-emerald-500 text-white font-extrabold text-center shadow-lg shadow-green-500/20 transition">
+            כניסה למצב ספירת סלים ←
+          </div>
+        </button>
+
+      </div>
+
+      <!-- Quick info footer -->
+      <div class="max-w-4xl mx-auto p-4 rounded-2xl bg-slate-800/40 border border-slate-700/60 text-center text-xs sm:text-sm text-slate-400">
+        💡 <strong class="text-slate-200">פרטיות ומהירות:</strong> כל הווידאו מעובד מקומית במכשיר שלך בלבד ולא נשלח לשום שרת. מותאם ל-iPhone, אנדרואיד ומחשב.
+      </div>
+      <div class="max-w-4xl mx-auto p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-center text-xs sm:text-sm text-amber-200">
+        ⚠️ <strong class="text-amber-300">לא רואה את עצמך במצלמה?</strong> אם הגישה למצלמה חסומה בתוך חלון התצוגה המקדימה (iframe) של הצ'אט — הורד את קובץ ה-HTML ופתח אותו ישירות ב-Chrome/Safari או העלה ל-GitHub Pages.
+      </div>
+    </section>
+
+    <!-- ==================== MODE A: DRIBBLES & CROSSOVERS ==================== -->
+    <section id="dribbleScreen" class="hidden space-y-5">
+      <!-- Mode Title Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-800/70 border border-slate-700 rounded-2xl p-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+            <span>🏀</span> מצב דריבלים וקרוסים
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400">שלב 1: צלם הדגמה אחת • שלב 2: התחל אימון — רק חזרות מדויקות נספרות</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="dribbleCamBtn" onclick="startDribbleCamera(true)"
+            class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-white font-bold text-sm shadow transition">
+            📷 הפעל מצלמה (מסך מלא)
+          </button>
+          <button id="dribbleSimBtn" onclick="toggleDribbleSim()"
+            class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-600 text-slate-100 font-bold text-sm transition">
+            🎮 מצב סימולציה (ללא מצלמה)
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Camera & Canvas Area (8 cols) -->
+        <div class="lg:col-span-8 space-y-4">
+          <div id="dribbleViewport" onclick="onViewportTap('dribble', event)" class="relative w-full aspect-video bg-slate-950 rounded-3xl overflow-hidden border-2 border-slate-700 shadow-2xl cursor-pointer">
+            <video id="dribbleVideo" playsinline muted autoplay class="w-full h-full object-cover mirror"></video>
+            <canvas id="dribbleCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+            <!-- Normal view hint badge -->
+            <div class="fs-hide absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/75 border border-slate-700 text-[11px] font-bold text-slate-200 pointer-events-none">
+              ⛶ לחץ להגדלה למסך מלא
+            </div>
+
+            <!-- FULLSCREEN TOP HUD BAR -->
+            <div class="fs-only hidden absolute top-0 left-0 right-0 p-3 sm:p-4 items-center justify-between gap-2 bg-gradient-to-b from-slate-950/90 via-slate-950/40 to-transparent z-20">
+              <button type="button" onclick="event.stopPropagation(); exitFullscreen('dribble')"
+                class="px-3.5 py-2 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-600 text-white text-xs sm:text-sm font-extrabold backdrop-blur shadow-lg">
+                ✕ סגור מסך מלא
+              </button>
+              <div class="px-3 py-1.5 rounded-full bg-orange-500/20 border border-orange-500/50 text-orange-300 text-xs sm:text-sm font-black backdrop-blur">
+                🏀 דריבלים וקרוסים
+              </div>
+              <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700 text-xs font-bold text-green-300 backdrop-blur">
+                סף: <span id="fsDribbleThreshold">75</span>%
+              </div>
+            </div>
+
+            <!-- FULLSCREEN BIG LIVE COUNTER HUD -->
+            <div class="fs-only hidden absolute top-16 right-4 flex-col items-end pointer-events-none z-20">
+              <div class="px-4 py-2.5 rounded-2xl bg-slate-950/70 backdrop-blur-md border border-white/15 shadow-2xl text-right">
+                <div class="text-[11px] font-bold text-slate-300">חזרות טובות</div>
+                <div class="text-4xl sm:text-5xl font-black text-green-400 leading-none">
+                  <span id="fsGoodReps">0</span>
+                  <span class="text-xl text-slate-400 font-bold">/ <span id="fsGoalReps">20</span></span>
+                </div>
+                <div class="text-xs font-bold text-red-400 mt-1">לא נספרו: <span id="fsBadReps">0</span></div>
+              </div>
+            </div>
+
+            <!-- Top overlay status pill (shown outside fullscreen) -->
+            <div class="fs-hide absolute top-3 right-3 left-3 flex items-center justify-between gap-2 pointer-events-none">
+              <div id="dribbleStatusPill" class="px-3 py-1.5 rounded-full bg-slate-900/80 backdrop-blur border border-slate-700 text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-400" id="dribbleStatusDot"></span>
+                <span id="dribbleStatusText">ממתין להפעלת מצלמה או סימולציה</span>
+              </div>
+              <div id="dribbleDemoBadge" class="hidden px-3 py-1.5 rounded-full bg-green-500/20 backdrop-blur border border-green-500/50 text-xs font-bold text-green-300">
+                ✓ הדגמה שמורה
+              </div>
+            </div>
+
+            <!-- Big Center Countdown / Feedback Overlay -->
+            <div id="dribbleCenterOverlay" class="hidden absolute inset-0 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm pointer-events-none z-30">
+              <div id="dribbleCenterText" class="text-center px-6 py-4 rounded-3xl bg-slate-900/90 border border-slate-700 shadow-2xl pop-in">
+                <!-- Dynamic -->
+              </div>
+            </div>
+
+            <!-- Live Match Badge (Bottom) -->
+            <div id="dribbleLiveFeedback" class="absolute bottom-20 sm:bottom-24 right-3 left-3 flex items-center justify-between gap-3 pointer-events-none z-20">
+              <div id="dribbleFeedbackChip" class="hidden px-4 py-2 rounded-2xl font-extrabold text-sm sm:text-base shadow-lg pop-in">
+                <!-- Dynamic feedback -->
+              </div>
+              <div class="fs-hide mr-auto px-3 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur border border-slate-700 text-xs font-bold text-slate-300">
+                תנועה: <span id="dribbleMotionVal" class="text-orange-400">0</span>
+              </div>
+            </div>
+
+            <!-- FULLSCREEN BOTTOM QUICK ACTION BAR -->
+            <div onclick="event.stopPropagation()" class="fs-only hidden absolute bottom-0 left-0 right-0 p-3 sm:p-4 flex-wrap items-center justify-center gap-2 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent z-20">
+              <button type="button" onclick="startDemoRecording()"
+                class="px-3.5 py-2.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-lg backdrop-blur">
+                1️⃣ הדגמה
+              </button>
+              <button type="button" onclick="toggleTraining()" id="fsStartTrainingBtn"
+                class="px-4 py-2.5 rounded-xl bg-green-600/90 hover:bg-green-500 text-white font-extrabold text-xs sm:text-sm shadow-lg backdrop-blur">
+                2️⃣ התחל ספירה
+              </button>
+              <button type="button" onclick="simulateRep(true)"
+                class="px-3 py-2.5 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-bold text-xs sm:text-sm backdrop-blur">
+                + טובה
+              </button>
+              <button type="button" onclick="simulateRep(false)"
+                class="px-3 py-2.5 rounded-xl bg-red-500/25 border border-red-400/50 text-red-200 font-bold text-xs sm:text-sm backdrop-blur">
+                + לא טובה
+              </button>
+              <button type="button" onclick="resetDribbleSession()"
+                class="px-3 py-2.5 rounded-xl bg-slate-800/85 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm backdrop-blur">
+                🔄 איפוס
+              </button>
+            </div>
+          </div>
+
+          <!-- Workflow Action Buttons -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button id="recordDemoBtn" onclick="startDemoRecording()"
+              class="py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-indigo-500/20 transition disabled:opacity-40 disabled:cursor-not-allowed">
+              1️⃣ צלם הדגמה של פעם אחת
+            </button>
+            <button id="startTrainingBtn" onclick="toggleTraining()"
+              class="py-3.5 px-4 rounded-2xl bg-green-600 hover:bg-green-500 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-green-500/20 transition disabled:opacity-40 disabled:cursor-not-allowed">
+              2️⃣ התחל אימון וספירה
+            </button>
+            <button onclick="resetDribbleSession()"
+              class="py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-sm sm:text-base transition">
+              🔄 אפס ספירה
+            </button>
+          </div>
+
+          <!-- Simulation Manual Controls (Visible in Sim Mode) -->
+          <div id="dribbleSimControls" class="hidden p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-extrabold text-amber-300">🎮 בקרי סימולציה (לבדיקת הספירה והפידבק)</span>
+              <span class="text-xs text-amber-200/80">עובד ללא מצלמה</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="simulateDemoPreset()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition">
+                דמה הקלטת הדגמה ✓
+              </button>
+              <button onclick="simulateRep(true)" class="px-3.5 py-2 rounded-xl bg-green-600 hover:bg-green-500 text-white text-xs sm:text-sm font-bold transition">
+                דמה חזרה טובה (תואם ליעד)
+              </button>
+              <button onclick="simulateRep(false)" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-bold transition">
+                דמה חזרה לא טובה (לא נספר!)
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Match Score Bar -->
+          <div class="p-4 rounded-2xl bg-slate-800/70 border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between text-sm font-bold">
+              <span class="text-slate-300">ציון התאמה של החזרה האחרונה</span>
+              <span id="lastScoreText" class="text-lg font-black text-orange-400">0%</span>
+            </div>
+            <div class="relative w-full h-4 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+              <div id="lastScoreBar" class="h-full bg-gradient-to-l from-orange-500 to-amber-400 transition-all duration-300" style="width: 0%"></div>
+              <!-- Threshold marker -->
+              <div id="thresholdMarker" class="absolute top-0 bottom-0 w-1 bg-white shadow" style="right: 75%" title="סף דיוק מינימלי"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>0%</span>
+              <span>סף מינימלי לספירה: <strong id="thresholdMarkerLabel" class="text-white">75%</strong></span>
+              <span>100%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings & Stats Sidebar (4 cols) -->
+        <div class="lg:col-span-4 space-y-4">
+
+          <!-- Big Progress Card -->
+          <div class="p-5 rounded-3xl bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700 shadow-xl space-y-4">
+            <div class="flex items-end justify-between">
+              <div>
+                <p class="text-xs font-bold text-slate-400 uppercase">חזרות טובות שנספרו</p>
+                <div class="text-5xl font-black text-green-400 leading-none mt-1">
+                  <span id="goodRepsCount">0</span>
+                  <span class="text-2xl text-slate-500 font-bold">/ <span id="goalRepsDisplay">20</span></span>
+                </div>
+              </div>
+              <div class="text-left">
+                <p class="text-xs font-bold text-slate-400">לא נספרו</p>
+                <p id="badRepsCount" class="text-2xl font-black text-red-400">0</p>
+              </div>
+            </div>
+
+            <!-- Goal progress bar -->
+            <div class="space-y-1.5">
+              <div class="w-full h-3.5 bg-slate-950 rounded-full overflow-hidden border border-slate-700">
+                <div id="goalProgressBar" class="h-full bg-gradient-to-l from-green-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <div class="flex justify-between text-xs text-slate-400 font-bold">
+                <span id="goalPercentText">0% מהמטרה</span>
+                <span id="goalStatusText">בהצלחה! 💪</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Exercise & Settings Card -->
+          <div class="p-5 rounded-3xl bg-slate-800/70 border border-slate-700 space-y-4">
+            <h3 class="font-extrabold text-white text-base">הגדרות אימון</h3>
+
+            <div class="space-y-1.5">
+              <label class="text-xs font-bold text-slate-300 block">סוג התרגיל</label>
+              <select id="exerciseSelect" class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white text-sm font-bold focus:outline-none focus:border-orange-500">
+                <option value="crossover">קרוסאובר (Crossover)</option>
+                <option value="low_dribble">דריבל נמוך (Low Dribble)</option>
+                <option value="between_legs">בין הרגליים (Between the Legs)</option>
+              </select>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-xs font-bold text-slate-300 block">מטרה (כמות חזרות טובות)</label>
+              <input id="goalInput" type="number" min="1" max="500" value="20" onchange="updateGoalDisplay()"
+                class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white text-sm font-bold focus:outline-none focus:border-orange-500" />
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-bold">
+                <span class="text-slate-300">סף דיוק לספירה</span>
+                <span class="text-orange-400"><span id="thresholdVal">75</span>%</span>
+              </div>
+              <input id="thresholdSlider" type="range" min="50" max="95" value="75" oninput="updateThreshold(this.value)" class="w-full" />
+            </div>
+          </div>
+
+          <!-- Recent Reps Log -->
+          <div class="p-5 rounded-3xl bg-slate-800/70 border border-slate-700 space-y-3">
+            <h3 class="font-extrabold text-white text-sm">5 הניסיונות האחרונים</h3>
+            <ul id="dribbleLogList" class="space-y-2 text-xs sm:text-sm">
+              <li class="text-slate-500 text-center py-3">עדיין לא בוצעו חזרות</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODE B: SEPARATE BASKET / HOOP COUNTER ==================== -->
+    <section id="hoopScreen" class="hidden space-y-5">
+      <!-- Mode Title Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-800/70 border border-slate-700 rounded-2xl p-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+            <span>🥅</span> מצב ספירת סלים (נפרד)
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400">גרור את 2 המסגרות על גבי הסל: <span class="text-orange-400 font-bold">פתח הטבעת</span> (למעלה) ו<span class="text-green-400 font-bold">מתחת לרשת</span> (למטה)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="switchHoopFacing()"
+            class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 border border-slate-600 text-white font-bold text-xs sm:text-sm transition">
+            🔄 החלף מצלמה
+          </button>
+          <button id="hoopCamBtn" onclick="startHoopCamera(true)"
+            class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold text-sm shadow transition">
+            📷 הפעל מצלמה לסל (מסך מלא)
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Hoop Camera & Interactive Zones (8 cols) -->
+        <div class="lg:col-span-8 space-y-4">
+          <div id="hoopViewport" onclick="onViewportTap('hoop', event)" class="relative w-full aspect-video bg-slate-950 rounded-3xl overflow-hidden border-2 border-slate-700 shadow-2xl touch-none cursor-pointer">
+            <video id="hoopVideo" playsinline muted autoplay class="w-full h-full object-cover"></video>
+            <canvas id="hoopCanvas" class="hidden"></canvas>
+
+            <!-- Normal view hint badge -->
+            <div class="fs-hide absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/75 border border-slate-700 text-[11px] font-bold text-slate-200 pointer-events-none">
+              ⛶ לחץ להגדלה למסך מלא
+            </div>
+
+            <!-- FULLSCREEN TOP HUD BAR -->
+            <div onclick="event.stopPropagation()" class="fs-only hidden absolute top-0 left-0 right-0 p-3 sm:p-4 items-center justify-between gap-2 bg-gradient-to-b from-slate-950/90 via-slate-950/40 to-transparent z-30">
+              <button type="button" onclick="exitFullscreen('hoop')"
+                class="px-3.5 py-2 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-600 text-white text-xs sm:text-sm font-extrabold backdrop-blur shadow-lg">
+                ✕ סגור מסך מלא
+              </button>
+              <div class="px-3 py-1.5 rounded-full bg-green-500/20 border border-green-500/50 text-green-300 text-xs sm:text-sm font-black backdrop-blur">
+                🥅 ספירת סלים
+              </div>
+              <button type="button" onclick="switchHoopFacing()"
+                class="px-3 py-2 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-600 text-white text-xs sm:text-sm font-bold backdrop-blur">
+                🔄 הפוך
+              </button>
+            </div>
+
+            <!-- FULLSCREEN BIG LIVE HOOP STATS HUD -->
+            <div class="fs-only hidden absolute top-16 right-4 pointer-events-none z-20">
+              <div class="px-4 py-2.5 rounded-2xl bg-slate-950/75 backdrop-blur-md border border-white/15 shadow-2xl text-right">
+                <div class="text-lg sm:text-2xl font-black text-white">
+                  סלים: <span id="fsMadeCount" class="text-green-400">0</span>
+                  <span class="text-slate-500 mx-1">|</span>
+                  אחוזים: <span id="fsFgPercent" class="text-orange-400">0%</span>
+                </div>
+                <div class="text-xs font-bold text-amber-300 mt-0.5">
+                  רצף: <span id="fsStreakCount">0</span> 🔥 • זריקות: <span id="fsAttemptsCount">0</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Draggable Top Rim Zone -->
+            <div id="rimZone" onclick="event.stopPropagation()"
+              class="absolute border-4 border-orange-500 bg-orange-500/20 rounded-2xl cursor-move flex items-center justify-center shadow-lg select-none z-10"
+              style="left: 35%; top: 22%; width: 30%; height: 18%;">
+              <span class="px-2 py-0.5 rounded-lg bg-orange-600/90 text-white text-[11px] sm:text-xs font-black pointer-events-none">
+                פתח הטבעת (1)
+              </span>
+            </div>
+
+            <!-- Draggable Bottom Net Zone -->
+            <div id="netZone" onclick="event.stopPropagation()"
+              class="absolute border-4 border-green-500 bg-green-500/20 rounded-2xl cursor-move flex items-center justify-center shadow-lg select-none z-10"
+              style="left: 37%; top: 52%; width: 26%; height: 18%;">
+              <span class="px-2 py-0.5 rounded-lg bg-green-600/90 text-white text-[11px] sm:text-xs font-black pointer-events-none">
+                מתחת לרשת (2)
+              </span>
+            </div>
+
+            <!-- Hoop Status Pill -->
+            <div class="fs-hide absolute top-3 right-3 px-3 py-1.5 rounded-full bg-slate-900/80 backdrop-blur border border-slate-700 text-xs font-bold text-slate-200 pointer-events-none flex items-center gap-2">
+              <span id="hoopStateDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+              <span id="hoopStateText">ממתין להפעלת מצלמה</span>
+            </div>
+
+            <!-- Result Flash Banner -->
+            <div id="hoopBanner" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 px-6 py-2.5 rounded-2xl font-black text-xl shadow-2xl pointer-events-none pop-in z-30">
+            </div>
+
+            <!-- FULLSCREEN BOTTOM QUICK ACTION BAR -->
+            <div onclick="event.stopPropagation()" class="fs-only hidden absolute bottom-0 left-0 right-0 p-3 sm:p-4 flex-wrap items-center justify-center gap-2 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent z-30">
+              <button type="button" id="fsHoopDetectBtn" onclick="toggleHoopDetection()"
+                class="px-4 py-2.5 rounded-xl bg-green-600/90 hover:bg-green-500 text-white font-extrabold text-xs sm:text-sm shadow-lg backdrop-blur">
+                ▶️ התחל זיהוי
+              </button>
+              <button type="button" onclick="recordBasket(true)"
+                class="px-3.5 py-2.5 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-bold text-xs sm:text-sm backdrop-blur">
+                + סל
+              </button>
+              <button type="button" onclick="recordBasket(false)"
+                class="px-3.5 py-2.5 rounded-xl bg-red-500/25 border border-red-400/50 text-red-200 font-bold text-xs sm:text-sm backdrop-blur">
+                + החטאה
+              </button>
+              <button type="button" onclick="resetHoopStats()"
+                class="px-3 py-2.5 rounded-xl bg-slate-800/85 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm backdrop-blur">
+                🔄 איפוס
+              </button>
+            </div>
+          </div>
+
+          <!-- Controls & Simulation Buttons -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button id="hoopDetectBtn" onclick="toggleHoopDetection()"
+                class="px-5 py-3 rounded-2xl bg-green-600 hover:bg-green-500 text-white font-extrabold text-sm sm:text-base shadow-lg transition">
+                ▶️ התחל זיהוי סלים
+              </button>
+              <button onclick="resetHoopStats()"
+                class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-sm transition">
+                🔄 אפס נתונים
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="recordBasket(true)"
+                class="px-3.5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/50 text-emerald-300 font-bold text-xs sm:text-sm transition">
+                + סל (בדיקה)
+              </button>
+              <button onclick="recordBasket(false)"
+                class="px-3.5 py-2.5 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/50 text-red-300 font-bold text-xs sm:text-sm transition">
+                + החטאה (בדיקה)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hoop Stats Sidebar (4 cols) -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="p-4 rounded-3xl bg-slate-800/80 border border-slate-700 text-center">
+              <p class="text-xs font-bold text-slate-400">סלים שנקלעו</p>
+              <p id="madeCountEl" class="text-4xl font-black text-green-400 mt-1">0</p>
+            </div>
+            <div class="p-4 rounded-3xl bg-slate-800/80 border border-slate-700 text-center">
+              <p class="text-xs font-bold text-slate-400">סה״כ זריקות</p>
+              <p id="attemptsCountEl" class="text-4xl font-black text-white mt-1">0</p>
+            </div>
+            <div class="p-4 rounded-3xl bg-slate-800/80 border border-slate-700 text-center">
+              <p class="text-xs font-bold text-slate-400">אחוזי קליעה</p>
+              <p id="fgPercentEl" class="text-3xl font-black text-orange-400 mt-1">0%</p>
+            </div>
+            <div class="p-4 rounded-3xl bg-slate-800/80 border border-slate-700 text-center">
+              <p class="text-xs font-bold text-slate-400">רצף נוכחי 🔥</p>
+              <p id="streakCountEl" class="text-3xl font-black text-amber-300 mt-1">0</p>
+            </div>
+          </div>
+
+          <div class="p-5 rounded-3xl bg-slate-800/70 border border-slate-700 space-y-3">
+            <h3 class="font-extrabold text-white text-sm">הגדרות רגישות ויעד</h3>
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-bold">
+                <span class="text-slate-300">רגישות זיהוי תנועה בטבעת</span>
+                <span class="text-orange-400" id="hoopSensVal">25</span>
+              </div>
+              <input id="hoopSensSlider" type="range" min="10" max="60" value="25"
+                oninput="document.getElementById('hoopSensVal').textContent = this.value" class="w-full" />
+            </div>
+            <div class="space-y-1.5">
+              <label class="text-xs font-bold text-slate-300 block">יעד סלים (לא חובה)</label>
+              <input id="hoopGoalInput" type="number" min="1" max="500" value="10"
+                class="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white text-sm font-bold focus:outline-none focus:border-green-500" />
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-800/40 border border-slate-700 text-xs text-slate-300 leading-relaxed">
+            <strong class="text-white block mb-1">איך זה מבדיל בין סל להחטאה?</strong>
+            תנועה באזור <span class="text-orange-400 font-bold">פתח הטבעת</span> מפעילה טיימר של 0.65 שניות. רק אם הכדור חוצה את <span class="text-green-400 font-bold">מתחת לרשת</span> מיד לאחר מכן — זה נספר כסל! אם לא, זו החטאה.
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* =====================================================================
+       GLOBAL STATE & WEB AUDIO API SOUND ENGINE
+    ===================================================================== */
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+      document.getElementById('soundLabel').textContent = soundEnabled ? 'סאונד פעיל' : 'מושתק';
+    }
+
+    function playTone(type) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'good') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.exponentialRampToValueAtTime(990, now + 0.1);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      } else if (type === 'swish') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        osc.frequency.setValueAtTime(1046.5, now + 0.16);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.start(now);
+        osc.stop(now + 0.39);
+      } else if (type === 'bad') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.18);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      } else if (type === 'beep') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+    }
+
+    /* =====================================================================
+       NAVIGATION & CAMERA STREAM MANAGEMENT
+    ===================================================================== */
+    let activeStream = null;
+    let dribbleLoopId = null;
+    let hoopLoopId = null;
+
+    function stopAllStreams() {
+      if (dribbleLoopId) { cancelAnimationFrame(dribbleLoopId); dribbleLoopId = null; }
+      if (hoopLoopId) { cancelAnimationFrame(hoopLoopId); hoopLoopId = null; }
+      if (activeStream) {
+        activeStream.getTracks().forEach(t => t.stop());
+        activeStream = null;
+      }
+      isTraining = false;
+      isHoopDetecting = false;
+    }
+
+    function openMode(mode) {
+      ensureAudio();
+      stopAllStreams();
+      document.getElementById('homeScreen').classList.add('hidden');
+      document.getElementById('dribbleScreen').classList.add('hidden');
+      document.getElementById('hoopScreen').classList.add('hidden');
+      document.getElementById('backHomeBtn').classList.remove('hidden');
+
+      if (mode === 'dribble') {
+        document.getElementById('dribbleScreen').classList.remove('hidden');
+      } else if (mode === 'hoop') {
+        document.getElementById('hoopScreen').classList.remove('hidden');
+      }
+    }
+
+    function goHome() {
+      exitFullscreen('dribble');
+      exitFullscreen('hoop');
+      stopAllStreams();
+      document.getElementById('dribbleScreen').classList.add('hidden');
+      document.getElementById('hoopScreen').classList.add('hidden');
+      document.getElementById('backHomeBtn').classList.add('hidden');
+      document.getElementById('homeScreen').classList.remove('hidden');
+    }
+
+    /* =====================================================================
+       FULLSCREEN CAMERA OVERLAY HELPERS (CSS 100vw x 100vh + Fullscreen API)
+    ===================================================================== */
+    function enterFullscreen(mode) {
+      const vp = document.getElementById(mode === 'dribble' ? 'dribbleViewport' : 'hoopViewport');
+      if (!vp) return;
+      vp.classList.add('camera-fullscreen');
+      document.body.style.overflow = 'hidden';
+
+      // Attempt native Fullscreen API where supported (graceful fallback on iPhone Safari)
+      try {
+        if (vp.requestFullscreen && !document.fullscreenElement) {
+          vp.requestFullscreen().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function exitFullscreen(mode) {
+      const vp = document.getElementById(mode === 'dribble' ? 'dribbleViewport' : 'hoopViewport');
+      if (!vp) return;
+      vp.classList.remove('camera-fullscreen');
+      document.body.style.overflow = '';
+
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function onViewportTap(mode, event) {
+      // Ignore taps inside fullscreen or on draggable zones/buttons
+      const vp = document.getElementById(mode === 'dribble' ? 'dribbleViewport' : 'hoopViewport');
+      if (vp.classList.contains('camera-fullscreen')) return;
+      if (event && event.target && event.target.closest('button')) return;
+      enterFullscreen(mode);
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) {
+        // Keep CSS clean when user presses Escape
+        document.getElementById('dribbleViewport').classList.remove('camera-fullscreen');
+        document.getElementById('hoopViewport').classList.remove('camera-fullscreen');
+        document.body.style.overflow = '';
+      }
+    });
+
+    /* =====================================================================
+       MODE A: DRIBBLES & CROSSOVERS LOGIC
+    ===================================================================== */
+    let dribbleSimMode = false;
+    let isRecordingDemo = false;
+    let isTraining = false;
+    let demoSignature = null;
+    let goodReps = 0;
+    let badReps = 0;
+    let accuracyThreshold = 75;
+    let repHistory = [];
+
+    // Lightweight frame-diff canvas
+    const diffCanvas = document.createElement('canvas');
+    diffCanvas.width = 160;
+    diffCanvas.height = 90;
+    const diffCtx = diffCanvas.getContext('2d', { willReadFrequently: true });
+    let prevFrameData = null;
+
+    // Motion sampling variables
+    let samplePoints = [];
+    let repActive = false;
+    let repStartTime = 0;
+    let lastRepEndTime = 0;
+
+    function updateThreshold(val) {
+      accuracyThreshold = parseInt(val, 10);
+      document.getElementById('thresholdVal').textContent = accuracyThreshold;
+      document.getElementById('fsDribbleThreshold').textContent = accuracyThreshold;
+      document.getElementById('thresholdMarkerLabel').textContent = accuracyThreshold + '%';
+      document.getElementById('thresholdMarker').style.right = accuracyThreshold + '%';
+    }
+
+    function updateGoalDisplay() {
+      const goal = Math.max(1, parseInt(document.getElementById('goalInput').value, 10) || 20);
+      document.getElementById('goalRepsDisplay').textContent = goal;
+      document.getElementById('fsGoalReps').textContent = goal;
+      const pct = Math.min(100, Math.round((goodReps / goal) * 100));
+      document.getElementById('goalProgressBar').style.width = pct + '%';
+      document.getElementById('goalPercentText').textContent = pct + '% מהמטרה';
+      document.getElementById('goalStatusText').textContent =
+        goodReps >= goal ? 'היעד הושג! אלוף 🏆' : 'בהצלחה! 💪';
+    }
+
+    function setDribbleStatus(text, colorClass = 'bg-slate-400') {
+      document.getElementById('dribbleStatusText').textContent = text;
+      document.getElementById('dribbleStatusDot').className = `w-2.5 h-2.5 rounded-full ${colorClass}`;
+    }
+
+    function showCenterOverlay(html, durationMs = 0) {
+      const ov = document.getElementById('dribbleCenterOverlay');
+      const txt = document.getElementById('dribbleCenterText');
+      txt.innerHTML = html;
+      ov.classList.remove('hidden');
+      if (durationMs > 0) {
+        setTimeout(() => ov.classList.add('hidden'), durationMs);
+      }
+    async function startDribbleCamera(openFullscreen = false) {
+      dribbleSimMode = false;
+      document.getElementById('dribbleSimControls').classList.add('hidden');
+      stopAllStreams();
+      if (openFullscreen) enterFullscreen('dribble');
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 360 } },
+          audio: false
+        });
+        const video = document.getElementById('dribbleVideo');
+        video.srcObject = activeStream;
+        await video.play();
+        setDribbleStatus('מצלמה פעילה — צלם הדגמה כדי להתחיל', 'bg-green-400 animate-pulse');
+        prevFrameData = null;
+        runDribbleVisionLoop();
+      } catch (err) {
+        setDribbleStatus('לא ניתן לגשת למצלמה (פתור מחוץ ל-iframe או עבוד בסימולציה)', 'bg-amber-400');
+        showCenterOverlay(`<div class="text-lg font-black text-amber-300">⚠️ המצלמה חסומה בתצוגה זו</div><div class="text-xs text-slate-300 mt-1">הורד ופתח ישירות ב-Chrome/Safari או העלה ל-GitHub Pages</div>`, 2400);
+        toggleDribbleSim(true);
+      }
+    }
+
+    function toggleDribbleSim(forceOn = false) {
+      dribbleSimMode = forceOn ? true : !dribbleSimMode;
+      const box = document.getElementById('dribbleSimControls');
+      if (dribbleSimMode) {
+        stopAllStreams();
+        box.classList.remove('hidden');
+        setDribbleStatus('מצב סימולציה פעיל (ללא מצלמה)', 'bg-amber-400 animate-pulse');
+      } else {
+        box.classList.add('hidden');
+        setDribbleStatus('ממתין להפעלת מצלמה', 'bg-slate-400');
+      }
+    }
+
+    function startDemoRecording() {
+      if (dribbleSimMode) {
+        simulateDemoPreset();
+        return;
+      }
+      if (!activeStream) {
+        setDribbleStatus('יש להפעיל מצלמה קודם (או לעבור לסימולציה)', 'bg-red-400');
+        return;
+      }
+      isTraining = false;
+      let count = 3;
+      const countdownInterval = setInterval(() => {
+        playTone('beep');
+        if (count > 0) {
+          showCenterOverlay(`<div class="text-6xl font-black text-orange-400">${count}</div><div class="text-sm text-slate-300 mt-1">התכונן לביצוע מושלם</div>`);
+          count--;
+        } else {
+          clearInterval(countdownInterval);
+          showCenterOverlay(`<div class="text-3xl font-black text-indigo-400">בצע עכשיו!</div><div class="text-xs text-slate-300 mt-1">מקליט תבנית תנועה (2 שניות)</div>`);
+          isRecordingDemo = true;
+          samplePoints = [];
+          setDribbleStatus('מקליט הדגמה...', 'bg-indigo-400 animate-pulse');
+          setTimeout(() => {
+            isRecordingDemo = false;
+            document.getElementById('dribbleCenterOverlay').classList.add('hidden');
+            demoSignature = computeSignature(samplePoints, 1900);
+            if (!demoSignature) {
+              demoSignature = { avgY: 0.62, rangeX: 0.35, duration: 900 };
+            }
+            document.getElementById('dribbleDemoBadge').classList.remove('hidden');
+            setDribbleStatus('ההדגמה נשמרה! לחץ "התחל אימון וספירה"', 'bg-green-400');
+            playTone('good');
+          }, 2000);
+        }
+      }, 900);
+    }
+
+    function simulateDemoPreset() {
+      demoSignature = { avgY: 0.6, rangeX: 0.36, duration: 850 };
+      document.getElementById('dribbleDemoBadge').classList.remove('hidden');
+      setDribbleStatus('הדגמה דמיונית נשמרה! לחץ "התחל אימון"', 'bg-green-400');
+      showCenterOverlay(`<div class="text-2xl font-black text-green-400">✓ ההדגמה נקלטה!</div><div class="text-xs text-slate-300 mt-1">כעת לחץ על כפתורי החזרות למטה</div>`, 1200);
+      playTone('good');
+    }
+
+    function toggleTraining() {
+      if (!demoSignature) {
+        showCenterOverlay(`<div class="text-lg font-black text-amber-400">קודם צלם הדגמה של פעם אחת!</div>`, 1400);
+        playTone('bad');
+        return;
+      }
+      isTraining = !isTraining;
+      const btn = document.getElementById('startTrainingBtn');
+      const fsBtn = document.getElementById('fsStartTrainingBtn');
+      if (isTraining) {
+        btn.textContent = '⏸️ עצור אימון';
+        btn.classList.replace('bg-green-600', 'bg-amber-600');
+        if (fsBtn) { fsBtn.textContent = '⏸️ עצור'; fsBtn.classList.replace('bg-green-600/90', 'bg-amber-600/90'); }
+        setDribbleStatus('אימון פעיל — המערכת סופרת רק ביצועים טובים!', 'bg-green-400 animate-pulse');
+      } else {
+        btn.textContent = '2️⃣ התחל אימון וספירה';
+        btn.classList.replace('bg-amber-600', 'bg-green-600');
+        if (fsBtn) { fsBtn.textContent = '2️⃣ התחל ספירה'; fsBtn.classList.replace('bg-amber-600/90', 'bg-green-600/90'); }
+        setDribbleStatus('האימון מושהה', 'bg-slate-400');
+      }
+    }
+
+    function computeSignature(points, fallbackDuration) {
+      if (!points || points.length < 4) return null;
+      let minX = 1, maxX = 0, sumY = 0;
+      for (const p of points) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        sumY += p.y;
+      }
+      const duration = points[points.length - 1].t - points[0].t || fallbackDuration;
+      return {
+        avgY: sumY / points.length,
+        rangeX: Math.max(0.12, maxX - minX),
+        duration: Math.max(300, Math.min(2500, duration)),
+      };
+    }
+
+    function evaluateRep(actual, ref) {
+      let score = 100;
+      const reasons = [];
+
+      const yDiff = Math.abs(actual.avgY - ref.avgY);
+      if (yDiff > 0.14) {
+        score -= Math.min(35, Math.round(yDiff * 140));
+        reasons.push(actual.avgY < ref.avgY ? 'גבוה מדי' : 'נמוך מדי');
+      }
+
+      const xRatio = actual.rangeX / ref.rangeX;
+      if (xRatio < 0.65) {
+        score -= 28;
+        reasons.push('לא חצה את קו האמצע');
+      }
+
+      const dRatio = actual.duration / ref.duration;
+      if (dRatio < 0.55) {
+        score -= 22;
+        reasons.push('מהיר מדי');
+      } else if (dRatio > 1.75) {
+        score -= 20;
+        reasons.push('איטי מדי');
+      }
+
+      score = Math.max(10, Math.min(100, Math.round(score)));
+      return {
+        score,
+        passed: score >= accuracyThreshold,
+        reason: reasons.length ? reasons[0] : (score >= accuracyThreshold ? 'ביצוע מצוין!' : 'לא תואם להדגמה')
+      };
+    }
+
+    function applyRepResult(result) {
+      const viewport = document.getElementById('dribbleViewport');
+      const chip = document.getElementById('dribbleFeedbackChip');
+      document.getElementById('lastScoreText').textContent = result.score + '%';
+      const bar = document.getElementById('lastScoreBar');
+      bar.style.width = result.score + '%';
+
+      viewport.classList.remove('flash-good', 'flash-bad');
+      void viewport.offsetWidth; // trigger reflow
+
+      if (result.passed) {
+        goodReps++;
+        bar.className = 'h-full bg-gradient-to-l from-green-500 to-emerald-400 transition-all duration-300';
+        viewport.classList.add('flash-good');
+        chip.className = 'px-4 py-2 rounded-2xl bg-green-600/95 text-white font-extrabold text-sm sm:text-base shadow-lg pop-in';
+        chip.textContent = `ביצוע מצוין! ✓ (${result.score}%)`;
+        playTone('good');
+      } else {
+        badReps++;
+        bar.className = 'h-full bg-gradient-to-l from-red-500 to-rose-400 transition-all duration-300';
+        viewport.classList.add('flash-bad');
+        chip.className = 'px-4 py-2 rounded-2xl bg-red-600/95 text-white font-extrabold text-sm sm:text-base shadow-lg pop-in';
+        chip.textContent = `לא נספר: ${result.reason} (${result.score}%)`;
+        playTone('bad');
+      }
+
+      chip.classList.remove('hidden');
+      document.getElementById('goodRepsCount').textContent = goodReps;
+      document.getElementById('badRepsCount').textContent = badReps;
+      document.getElementById('fsGoodReps').textContent = goodReps;
+      document.getElementById('fsBadReps').textContent = badReps;
+      updateGoalDisplay();
+
+      // Update recent log
+      repHistory.unshift(result);
+      if (repHistory.length > 5) repHistory.pop();
+      const list = document.getElementById('dribbleLogList');
+      list.innerHTML = repHistory.map(r => r.passed
+        ? `<li class="flex justify-between items-center p-2 rounded-xl bg-green-500/10 border border-green-500/30 text-green-300 font-bold"><span>✓ חזרה טובה</span><span>${r.score}%</span></li>`
+        : `<li class="flex justify-between items-center p-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 font-bold"><span>✗ ${r.reason}</span><span>${r.score}%</span></li>`
+      ).join('');
+
+      const goal = Math.max(1, parseInt(document.getElementById('goalInput').value, 10) || 20);
+      if (result.passed && goodReps === goal) {
+        showCenterOverlay(`<div class="text-4xl mb-1">🏆</div><div class="text-2xl font-black text-green-400">כל הכבוד! הגעת ליעד!</div><div class="text-sm text-slate-300 mt-1">${goodReps} חזרות טובות הושלמו</div>`, 2600);
+        playTone('swish');
+      }
+    }
+
+    function simulateRep(isGood) {
+      if (!demoSignature) simulateDemoPreset();
+      if (isGood) {
+        const s = Math.max(accuracyThreshold + 3, Math.floor(84 + Math.random() * 14));
+        applyRepResult({ score: Math.min(99, s), passed: true, reason: 'ביצוע מצוין!' });
+      } else {
+        const badReasons = ['לא חצה את קו האמצע', 'גבוה מדי', 'מהיר מדי', 'נמוך מדי'];
+        const reason = badReasons[Math.floor(Math.random() * badReasons.length)];
+        const s = Math.max(25, Math.min(accuracyThreshold - 10, Math.floor(38 + Math.random() * 30)));
+        applyRepResult({ score: s, passed: false, reason });
+      }
+    }
+
+    function resetDribbleSession() {
+      goodReps = 0;
+      badReps = 0;
+      repHistory = [];
+      document.getElementById('goodRepsCount').textContent = '0';
+      document.getElementById('badRepsCount').textContent = '0';
+      document.getElementById('fsGoodReps').textContent = '0';
+      document.getElementById('fsBadReps').textContent = '0';
+      document.getElementById('lastScoreText').textContent = '0%';
+      document.getElementById('lastScoreBar').style.width = '0%';
+      document.getElementById('dribbleFeedbackChip').classList.add('hidden');
+      document.getElementById('dribbleLogList').innerHTML = `<li class="text-slate-500 text-center py-3">עדיין לא בוצעו חזרות</li>`;
+      updateGoalDisplay();
+    }
+
+    function runDribbleVisionLoop() {
+      const video = document.getElementById('dribbleVideo');
+      const overlay = document.getElementById('dribbleCanvas');
+      const oCtx = overlay.getContext('2d');
+
+      function step() {
+        if (!activeStream || document.getElementById('dribbleScreen').classList.contains('hidden')) return;
+
+        if (video.readyState >= 2) {
+          overlay.width = video.clientWidth || 640;
+          overlay.height = video.clientHeight || 360;
+          diffCtx.drawImage(video, 0, 0, diffCanvas.width, diffCanvas.height);
+          const frame = diffCtx.getImageData(0, 0, diffCanvas.width, diffCanvas.height);
+
+          if (prevFrameData) {
+            let motionPixels = 0;
+            let sumX = 0;
+            let sumY = 0;
+            const d1 = frame.data;
+            const d2 = prevFrameData.data;
+
+            for (let y = 0; y < diffCanvas.height; y += 2) {
+              for (let x = 0; x < diffCanvas.width; x += 2) {
+                const i = (y * diffCanvas.width + x) * 4;
+                const diff = Math.abs(d1[i] - d2[i]) + Math.abs(d1[i+1] - d2[i+1]) + Math.abs(d1[i+2] - d2[i+2]);
+                if (diff > 75) {
+                  motionPixels++;
+                  sumX += x / diffCanvas.width;
+                  sumY += y / diffCanvas.height;
+                }
+              }
+            }
+
+            document.getElementById('dribbleMotionVal').textContent = motionPixels;
+            oCtx.clearRect(0, 0, overlay.width, overlay.height);
+
+            // Draw subtle center guide line
+            oCtx.strokeStyle = 'rgba(249,115,22,0.35)';
+            oCtx.setLineDash([6, 6]);
+            oCtx.lineWidth = 2;
+            oCtx.beginPath();
+            oCtx.moveTo(overlay.width / 2, 0);
+            oCtx.lineTo(overlay.width / 2, overlay.height);
+            oCtx.stroke();
+            oCtx.setLineDash([]);
+
+            if (motionPixels > 22) {
+              const cx = 1 - (sumX / motionPixels); // mirrored
+              const cy = sumY / motionPixels;
+
+              // Draw motion centroid dot
+              oCtx.fillStyle = isRecordingDemo ? '#818cf8' : '#f97316';
+              oCtx.beginPath();
+              oCtx.arc(cx * overlay.width, cy * overlay.height, 14, 0, Math.PI * 2);
+              oCtx.fill();
+
+              const now = performance.now();
+              if (isRecordingDemo) {
+                samplePoints.push({ x: cx, y: cy, t: now });
+              } else if (isTraining && demoSignature && now - lastRepEndTime > 480) {
+                if (!repActive) {
+                  repActive = true;
+                  repStartTime = now;
+                  samplePoints = [];
+                }
+                samplePoints.push({ x: cx, y: cy, t: now });
+              }
+            } else if (isTraining && repActive) {
+              const now = performance.now();
+              if (now - repStartTime > 260) {
+                const actual = computeSignature(samplePoints, now - repStartTime);
+                if (actual) {
+                  const res = evaluateRep(actual, demoSignature);
+                  applyRepResult(res);
+                  lastRepEndTime = now;
+                }
+                repActive = false;
+                samplePoints = [];
+              }
+            }
+          }
+          prevFrameData = frame;
+        }
+        dribbleLoopId = requestAnimationFrame(step);
+      }
+      dribbleLoopId = requestAnimationFrame(step);
+    }
+
+    /* =====================================================================
+       MODE B: SEPARATE BASKET / HOOP COUNTER LOGIC
+    ===================================================================== */
+    let hoopFacing = 'environment';
+    let isHoopDetecting = false;
+    let hoopPrevFrame = null;
+    let rimArmedAt = 0;
+    let madeCount = 0;
+    let attemptsCount = 0;
+    let streakCount = 0;
+    let lastBasketEventTime = 0;
+
+    async function startHoopCamera(openFullscreen = false) {
+      stopAllStreams();
+      if (openFullscreen) enterFullscreen('hoop');
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: hoopFacing, width: { ideal: 640 }, height: { ideal: 360 } },
+          audio: false
+        });
+        const video = document.getElementById('hoopVideo');
+        video.srcObject = activeStream;
+        await video.play();
+        document.getElementById('hoopStateText').textContent = 'מצלמה פעילה — מקם את 2 המסגרות על הסל';
+        document.getElementById('hoopStateDot').className = 'w-2.5 h-2.5 rounded-full bg-green-400';
+        hoopPrevFrame = null;
+        runHoopVisionLoop();
+      } catch (e) {
+        document.getElementById('hoopStateText').textContent = 'המצלמה חסומה בתצוגה זו — פתח ישירות ב-Chrome/Safari';
+        document.getElementById('hoopStateDot').className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+      }
+    }
+
+    function switchHoopFacing() {
+      hoopFacing = hoopFacing === 'environment' ? 'user' : 'environment';
+      const isFs = document.getElementById('hoopViewport').classList.contains('camera-fullscreen');
+      if (activeStream) startHoopCamera(isFs);
+    }
+
+    function toggleHoopDetection() {
+      isHoopDetecting = !isHoopDetecting;
+      const btn = document.getElementById('hoopDetectBtn');
+      const fsBtn = document.getElementById('fsHoopDetectBtn');
+      if (isHoopDetecting) {
+        btn.textContent = '⏸️ עצור זיהוי';
+        btn.classList.replace('bg-green-600', 'bg-amber-600');
+        if (fsBtn) { fsBtn.textContent = '⏸️ עצור זיהוי'; fsBtn.classList.replace('bg-green-600/90', 'bg-amber-600/90'); }
+        document.getElementById('hoopStateText').textContent = 'מזהה סלים בזמן אמת...';
+        document.getElementById('hoopStateDot').className = 'w-2.5 h-2.5 rounded-full bg-green-400 animate-pulse';
+      } else {
+        btn.textContent = '▶️ התחל זיהוי סלים';
+        btn.classList.replace('bg-amber-600', 'bg-green-600');
+        if (fsBtn) { fsBtn.textContent = '▶️ התחל זיהוי'; fsBtn.classList.replace('bg-amber-600/90', 'bg-green-600/90'); }
+        document.getElementById('hoopStateText').textContent = 'זיהוי מושהה';
+        document.getElementById('hoopStateDot').className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+      }
+    }
+
+    function recordBasket(isMade) {
+      attemptsCount++;
+      const vp = document.getElementById('hoopViewport');
+      const banner = document.getElementById('hoopBanner');
+      vp.classList.remove('flash-good', 'flash-bad');
+      void vp.offsetWidth;
+
+      if (isMade) {
+        madeCount++;
+        streakCount++;
+        vp.classList.add('flash-good');
+        banner.className = 'absolute bottom-4 left-1/2 -translate-x-1/2 px-6 py-2.5 rounded-2xl bg-green-600 text-white font-black text-xl shadow-2xl pointer-events-none pop-in';
+        banner.textContent = '🏀 סל! +1';
+        playTone('swish');
+      } else {
+        streakCount = 0;
+        vp.classList.add('flash-bad');
+        banner.className = 'absolute bottom-4 left-1/2 -translate-x-1/2 px-6 py-2.5 rounded-2xl bg-red-600 text-white font-black text-xl shadow-2xl pointer-events-none pop-in';
+        banner.textContent = '✗ החטאה (לא נספר)';
+        playTone('bad');
+      }
+      banner.classList.remove('hidden');
+      setTimeout(() => banner.classList.add('hidden'), 1100);
+
+      document.getElementById('madeCountEl').textContent = madeCount;
+      document.getElementById('attemptsCountEl').textContent = attemptsCount;
+      document.getElementById('streakCountEl').textContent = streakCount;
+      const pct = attemptsCount > 0 ? Math.round((madeCount / attemptsCount) * 100) : 0;
+      document.getElementById('fgPercentEl').textContent = pct + '%';
+
+      document.getElementById('fsMadeCount').textContent = madeCount;
+      document.getElementById('fsAttemptsCount').textContent = attemptsCount;
+      document.getElementById('fsStreakCount').textContent = streakCount;
+      document.getElementById('fsFgPercent').textContent = pct + '%';
+    }
+
+    function resetHoopStats() {
+      madeCount = 0;
+      attemptsCount = 0;
+      streakCount = 0;
+      document.getElementById('madeCountEl').textContent = '0';
+      document.getElementById('attemptsCountEl').textContent = '0';
+      document.getElementById('streakCountEl').textContent = '0';
+      document.getElementById('fgPercentEl').textContent = '0%';
+      document.getElementById('fsMadeCount').textContent = '0';
+      document.getElementById('fsAttemptsCount').textContent = '0';
+      document.getElementById('fsStreakCount').textContent = '0';
+      document.getElementById('fsFgPercent').textContent = '0%';
+    }
+
+    function resetHoopStats() {
+      madeCount = 0;
+      attemptsCount = 0;
+      streakCount = 0;
+      document.getElementById('madeCountEl').textContent = '0';
+      document.getElementById('attemptsCountEl').textContent = '0';
+      document.getElementById('streakCountEl').textContent = '0';
+      document.getElementById('fgPercentEl').textContent = '0%';
+    }
+
+    function calcZoneMotion(el, currData, prevData) {
+      const vp = document.getElementById('hoopViewport').getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      if (!vp.width || !vp.height) return 0;
+
+      const x0 = Math.max(0, Math.floor(((r.left - vp.left) / vp.width) * hoopDiffCanvas.width));
+      const y0 = Math.max(0, Math.floor(((r.top - vp.top) / vp.height) * hoopDiffCanvas.height));
+      const x1 = Math.min(hoopDiffCanvas.width, Math.ceil(((r.right - vp.left) / vp.width) * hoopDiffCanvas.width));
+      const y1 = Math.min(hoopDiffCanvas.height, Math.ceil(((r.bottom - vp.top) / vp.height) * hoopDiffCanvas.height));
+
+      let sum = 0;
+      let count = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * hoopDiffCanvas.width + x) * 4;
+          sum += Math.abs(currData[i] - prevData[i]) + Math.abs(currData[i+1] - prevData[i+1]) + Math.abs(currData[i+2] - prevData[i+2]);
+          count++;
+        }
+      }
+      return count > 0 ? sum / count : 0;
+    }
+
+    function runHoopVisionLoop() {
+      const video = document.getElementById('hoopVideo');
+      const rimEl = document.getElementById('rimZone');
+      const netEl = document.getElementById('netZone');
+
+      function step() {
+        if (!activeStream || document.getElementById('hoopScreen').classList.contains('hidden')) return;
+        if (video.readyState >= 2) {
+          hoopDiffCtx.drawImage(video, 0, 0, hoopDiffCanvas.width, hoopDiffCanvas.height);
+          const frame = hoopDiffCtx.getImageData(0, 0, hoopDiffCanvas.width, hoopDiffCanvas.height);
+
+          if (hoopPrevFrame && isHoopDetecting) {
+            const sens = parseInt(document.getElementById('hoopSensSlider').value, 10) || 25;
+            const rimMotion = calcZoneMotion(rimEl, frame.data, hoopPrevFrame.data);
+            const netMotion = calcZoneMotion(netEl, frame.data, hoopPrevFrame.data);
+            const now = performance.now();
+
+            if (now - lastBasketEventTime > 900) {
+              if (rimMotion > sens && rimArmedAt === 0) {
+                rimArmedAt = now;
+              }
+              if (rimArmedAt > 0) {
+                if (netMotion > sens) {
+                  recordBasket(true);
+                  rimArmedAt = 0;
+                  lastBasketEventTime = now;
+                } else if (now - rimArmedAt > 650) {
+                  recordBasket(false);
+                  rimArmedAt = 0;
+                  lastBasketEventTime = now;
+                }
+              }
+            }
+          }
+          hoopPrevFrame = frame;
+        }
+        hoopLoopId = requestAnimationFrame(step);
+      }
+      hoopLoopId = requestAnimationFrame(step);
+    }
+
+    /* Make Rim & Net Zones Draggable (Mouse + Touch) */
+    function makeDraggable(el) {
+      let dragging = false;
+      let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+      const onStart = (e) => {
+        dragging = true;
+        const p = e.touches ? e.touches[0] : e;
+        const vp = document.getElementById('hoopViewport').getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        startX = p.clientX;
+        startY = p.clientY;
+        origLeft = r.left - vp.left;
+        origTop = r.top - vp.top;
+      };
+
+      const onMove = (e) => {
+        if (!dragging) return;
+        e.preventDefault();
+        const p = e.touches ? e.touches[0] : e;
+        const vp = document.getElementById('hoopViewport').getBoundingClientRect();
+        const maxX = vp.width - el.offsetWidth;
+        const maxY = vp.height - el.offsetHeight;
+        const newX = Math.max(0, Math.min(maxX, origLeft + (p.clientX - startX)));
+        const newY = Math.max(0, Math.min(maxY, origTop + (p.clientY - startY)));
+        el.style.left = (newX / vp.width * 100) + '%';
+        el.style.top = (newY / vp.height * 100) + '%';
+      };
+
+      const onEnd = () => { dragging = false; };
+
+      el.addEventListener('mousedown', onStart);
+      el.addEventListener('touchstart', onStart, { passive: true });
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchend', onEnd);
+    }
+
+    makeDraggable(document.getElementById('rimZone'));
+    makeDraggable(document.getElementById('netZone'));
+  </script>
+</body>
+</html>
